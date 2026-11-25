@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月亮为什么会变形</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* 放映幕固定在视口中央，页面很长，滚动条就是时间轴。配色只有四种：暖黑底、纸白字、金色强调、冰蓝点缀。 */
+:root{color-scheme:dark;--bg:#0b0a09;--ink:#efe6d6;--dim:#8d857a;--gold:#e8b86a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.track{position:relative;height:1600vh}                /* 约每 70vh 一秒；片子越长，这个值越大 */
+.stage{position:sticky;top:0;height:100vh;height:100dvh;display:grid;grid-template-rows:1fr auto;align-items:center;justify-items:center;padding:clamp(8px,2vw,28px) clamp(8px,4vw,64px) 0}
+.screen{position:relative;width:min(100%,calc((100dvh - 150px)*16/9));aspect-ratio:16/9;background:#000;box-shadow:0 30px 120px rgba(0,0,0,.6)}
+canvas#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cap{min-height:118px;width:min(100%,960px);text-align:center;padding:14px 12px 22px}
+.cap p{margin:0;font:600 clamp(17px,2.2vw,24px)/1.5 "Noto Serif SC",serif;letter-spacing:.02em}
+.cap small{display:block;margin-top:6px;color:var(--dim);font-size:13px}
+.intro{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 45%,#16110c 0%,#000 70%)}
+.intro h1{margin:0;font:700 clamp(32px,5.4vw,64px)/1.1 "Noto Serif SC",serif;letter-spacing:.04em;text-wrap:balance}
+.intro p{margin:16px 0 0;color:var(--dim);font-size:15px}
+.intro .hint{margin-top:34px;color:var(--gold);font-size:14px;animation:bob 2.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+.rail{position:fixed;right:clamp(8px,1.6vw,24px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:3}
+.rail button{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:44px;color:var(--dim);font:500 13px "Noto Serif SC",serif}
+.rail button i{width:8px;height:8px;border-radius:50%;border:1px solid currentColor;flex:none}
+.rail button.on{color:var(--gold)}.rail button.on i{background:currentColor}
+.rail button:focus-visible,.ctl button:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.rail span{opacity:0;transition:opacity .2s}.rail:hover span,.rail button.on span{opacity:1}
+.bar{position:fixed;left:0;top:0;height:2px;background:var(--gold);z-index:3;width:0}
+.ctl{position:fixed;left:clamp(8px,1.6vw,24px);bottom:clamp(8px,1.6vw,20px);display:flex;gap:8px;z-index:3}
+.ctl button{all:unset;cursor:pointer;min-height:44px;padding:0 16px;border:1px solid #2c2822;border-radius:22px;color:var(--ink);font-size:14px;background:rgba(11,10,9,.8)}
+.loading{position:absolute;inset:auto 0 12px 0;text-align:center;color:var(--dim);font-size:13px}
+.credits{position:relative;background:var(--bg);padding:clamp(40px,6vw,96px) max(5vw,16px);max-width:900px;margin:0 auto}
+.credits h2{font:700 clamp(26px,3.4vw,38px)/1.15 "Noto Serif SC",serif;margin:0 0 18px}
+.credits li{color:#c9c0b2;font-size:15px}
+@media (max-width:600px){.rail span{display:none}.cap{min-height:96px}}
+@media (prefers-reduced-motion:reduce){.intro .hint{animation:none}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="track" id="track">
+  <div class="stage">
+    <div class="screen">
+      <canvas id="stage" width="1920" height="1080" aria-label="随滚动播放的动画"></canvas>
+      <div class="intro" id="intro"><div><h1>月亮为什么会变形</h1><p>一个 22 秒的滚动科普示例</p><p class="hint">向下滚动，或点左下角播放</p></div></div>
+      <div class="loading" id="loading">载入中…</div>
+    </div>
+    <div class="cap" aria-live="polite"><p id="line">&nbsp;</p><small id="act">&nbsp;</small></div>
+  </div>
+</div>
+<nav class="rail" id="rail" aria-label="章节"></nav>
+<div class="ctl"><button id="play" type="button">▶ 自动播放</button><button id="mute" type="button" aria-pressed="false">🔊 声音</button></div>
+<section class="credits">
+  <h2>素材与出处</h2>
+  <ul><li>全部画面由程序按几何关系绘制，是示意图，未按真实比例。</li><li>把 scripts/manifest.py credits 输出的署名清单贴在这里。</li></ul>
+</section>
+<script src="fx.js"></script>
+<script src="player.js"></script>
+<script src="story.js"></script>
+<script>
+Player.mount(Object.assign({ canvas: document.getElementById('stage'),
+  fonts: [['700 40px "Noto Serif SC"', '月亮为什么会变形被地球的影子挡住了那是食不相从看到亮一半始终朝着太阳直变角度'], ['900 40px "Noto Sans SC"', '变的是角度'], ['500 24px "Noto Sans SC"', '太阳光地球从看到的示意图未按比例']] }, STORY));
+</script>
+</body>
+</html>

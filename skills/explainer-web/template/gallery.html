@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>发光动效陈列</title>
+<style>
+html,body{margin:0;background:#0b0a09;color:#efe6d6;font:15px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+h1{font:700 26px/1.2 "Noto Serif SC","Songti SC",serif;margin:28px 24px 4px}p{margin:0 24px 18px;color:#8d857a}
+canvas{display:block;width:calc(100% - 48px);max-width:1440px;margin:0 24px 40px;aspect-ratio:16/9;background:#000;border:1px solid #2c2822;border-radius:6px;cursor:crosshair}
+</style></head><body>
+<h1>发光动效陈列</h1><p>fx.js 里的八种可复用动效。移动鼠标改变光源和粒子中心，点击重新触发碎裂。</p>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="fx.js"></script>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d'); FX.use(g);
+const { seg, COLOR } = FX; let mouse = null, clickAt = -9, t0 = performance.now();
+const CELLS = [[0, 0, '光斑与圣光 glowDot · rays'], [1, 0, '粒子团 swarm'], [2, 0, '粒子河 river'], [3, 0, '碎裂 shatter'], [0, 1, '打字机 typewriter'], [1, 1, '故障字 glitch'], [2, 1, '点云变形 morph'], [3, 1, '浮现 rise · 光尘 dust']];
+const CW = 480, CH = 540; let badge = null, ring = null, word = null;
+function draw(t, mx, my) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0b0a09'; g.fillRect(0, 0, 1920, 1080);
+  CELLS.forEach(([cx, cy, name], i) => {
+    const x0 = cx * CW, y0 = cy * CH, lx = Math.min(CW - 40, Math.max(40, mx - x0)), ly = Math.min(CH - 90, Math.max(40, my - y0)), inside = mx >= x0 && mx < x0 + CW && my >= y0 && my < y0 + CH;
+    const px = inside ? lx : CW / 2 + 90 * Math.cos(t * 0.8 + i), py = inside ? ly : 230 + 60 * Math.sin(t * 1.1 + i), tt = t % 6;
+    g.save(); g.beginPath(); g.rect(x0, y0, CW, CH); g.clip(); g.translate(x0, y0);
+    if (i === 0) { g.save(); g.translate(px, py); g.scale(0.22, 0.22); FX.rays(0, 0, t, { halo: 300, len: 1600, core: 500 }); g.restore(); FX.glowDot(px, py, 60, '#fff0d2', 0.8); }
+    if (i === 1) FX.swarm(px, py, t, { n: 500, radius: 90, k: 0.5 + 0.5 * Math.sin(t) });
+    if (i === 2) FX.river([[-20, 330], [120, py], [300, 150 + 60 * Math.sin(t)], [500, 260]], t * 3, { n: 420, spread: 20 });
+    if (i === 3) { badge = badge || (() => { const c = FX.canvas(256, 256), q = c.getContext('2d'); q.fillStyle = '#17130f'; q.fillRect(0, 0, 256, 256); q.strokeStyle = COLOR.gold; q.lineWidth = 8; for (let r = 30; r < 120; r += 26) { q.beginPath(); q.arc(128, 128, r, 0, 7); q.stroke(); } return FX.medallion(c, 256); })();
+      const k = seg((t - clickAt) % 5, 1.2, 2.2); g.strokeStyle = FX.rgba(COLOR.gold, 0.8); g.lineWidth = 2; g.beginPath(); g.arc(240, 230, 132, 0, 7); g.stroke(); FX.shatter(badge, 240, 230, 256, k); }
+    if (i === 4) FX.typewriter(['比过去一切世代', '还要多，还要大。'], 50, 190, seg(tt, 0.3, 3.2), { size: 44, hi: [1, 4, COLOR.gold] });
+    if (i === 5) { g.save(); g.translate(240 - 960 * 0.42, 230); g.scale(0.42, 0.42); FX.glitch('可能不是人类', 960, 0, t, Math.max(0.12 * (Math.sin(t * 13) > 0.8), 1 - tt * 0.9), { size: 150, color: '#cfe8ff', glow: 'rgba(110,180,255,0.9)' }); g.restore(); }
+    if (i === 6) { ring = ring || FX.ringPoints(110, 1500); word = word || FX.textPoints('AI', { size: 240, n: 1500 }); const k = 0.5 - 0.5 * Math.cos(t * 0.9); FX.points(FX.morph(ring, word.map(p => [p[0] * 0.8, p[1] * 0.8, p[2]]), k, { scatter: 120 }), { x: px, y: py, t, color: k > 0.5 ? COLOR.gold : COLOR.ice }); }
+    if (i === 7) { g.save(); g.scale(0.25, 0.5); FX.dust(t * 3, { n: 80 }); g.restore(); FX.rise('推着人往前跑', 240, 230, 0.4, tt, { size: 50, color: COLOR.gold, out: 4.6 }); }
+    FX.text(name, 24, CH - 40, { size: 20, font: FX.SANS, weight: 500, align: 'left', color: '#8d857a' });
+    g.restore(); g.strokeStyle = '#2c2822'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y0 + 0.5, CW, CH);
+  });
+}
+const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1920, (e.clientY - r.top) / r.height * 1080]; };
+cv.addEventListener('pointermove', e => { mouse = pos(e); }); cv.addEventListener('pointerleave', () => { mouse = null; });
+cv.addEventListener('pointerdown', () => { clickAt = (performance.now() - t0) / 1000 - 1.2; });
+(function loop(now) { const t = (now - t0) / 1000; draw(t, mouse ? mouse[0] : -1, mouse ? mouse[1] : -1); requestAnimationFrame(loop); })(t0);
+// 录制接口：鼠标沿固定轨迹巡游八个格子
+window.frameAt = (t, q) => { const i = Math.floor(t / 1.5) % 8, c = CELLS[i]; draw(t + 0.3, c[0] * CW + 240 + 110 * Math.cos(t * 2.2), c[1] * CH + 230 + 70 * Math.sin(t * 2.9)); return cv.toDataURL('image/jpeg', q || 0.93); };
+window.FILM_DURATION = 12; window.READY = true;
+</script></body></html>

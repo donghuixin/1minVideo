@@ -1,6 +1,23 @@
 # 1minVideo
 
-把一组图片变成一条讲得清楚的**科普片或教程**。图可以是实验照片、原理示意图、数据图表、实物操作图，也可以是软件截图。助手负责看图、选主线和写旁白，Python 与 FFmpeg 负责构图、定时、切镜和导出。
+一组做短视频的 Skill。每个栏目是 `skills/` 下一个独立目录，互不依赖，按需取用。助手负责看素材、选主线、写旁白和判断取舍，Python、FFmpeg 和浏览器负责构图、定时、合成和导出。
+
+| 栏目 | 适合什么 | 入口 |
+|---|---|---|
+| **图片剪成视频** `image-to-video` | 手里已经有一组图：实验照片、原理图、数据图表、操作截图。剪成科普片或教程。 | [SKILL.md](skills/image-to-video/SKILL.md) |
+| **科普类交互网页** `explainer-web` | 只有题目或口播稿。自动找素材、统一画风，做成滚动叙事网页，再从同一份代码录出带口播、音效和配乐的视频。 | [SKILL.md](skills/explainer-web/SKILL.md) |
+
+把需要的栏目目录放进个人 Skills 目录即可使用。
+
+- [图片剪成视频](#图片剪成视频-image-to-video)
+- [科普类交互网页](#科普类交互网页-explainer-web)
+- [新增栏目的约定](#新增栏目的约定)
+
+---
+
+## 图片剪成视频 `image-to-video`
+
+把一组图片变成一条讲得清楚的**科普片或教程**。图可以是实验照片、原理示意图、数据图表、实物操作图，也可以是软件截图。
 
 将 [image-to-video](skills/image-to-video/SKILL.md) 目录放入个人 Skills 目录后，可以直接说：**“用 $image-to-video，把这几张实验图做成一条 40 秒的竖屏科普，给没学过物理的人看。”** 也可以说：“用这组操作截图做一个横屏教程，保留真实按钮，暂时不要语音。”用户不需要写分镜 JSON。
 
@@ -40,4 +57,95 @@ python3 scripts/cut.py render /tmp/one-minute-demo/plan.json /tmp/one-minute-dem
 
 这些是对公开工作流的取舍，不是运行过四套工具的性能比较；仓库不需要安装它们。
 
-在仓库根目录运行 `python3 -m unittest discover -s skills/image-to-video/scripts -p 'test_*.py'` 可复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。
+---
+
+## 科普类交互网页 `explainer-web`
+
+从一个题目做出一个可以滚动观看的网页，并从同一份代码录出成片。可以直接说：**“用 $explainer-web，把这段口播稿做成一分钟的滚动科普网页，再录成横屏视频。”** 或者：“配音录好了，帮我对上画面，加音效。”
+
+做法的核心是：**每个镜头是一个只依赖时间的绘制函数。** 网页里滚动条驱动时间，录制时脚本逐帧驱动时间，配音来了只改时间锚点。
+
+| 步骤 | 做什么 | 工具 |
+|---|---|---|
+| 1 执行稿 | 分镜表、美术约束、逐句事实核查，确认后再做画面 | [策划与审美约束](skills/explainer-web/references/story.md) |
+| 2 找素材 | 搜公有领域与 CC 素材，逐个登记来源和许可，发布前检查 | [找素材](skills/explainer-web/references/sourcing.md) · `manifest.py` |
+| 3 处理素材 | 照片转版画线稿、图形采样成光点、蒙版转点阵、去背景 | `process.py` |
+| 4 写页面 | 复制模板，只改 `story.js`；动效从 `fx.js` 取 | [页面与动效](skills/explainer-web/references/page.md) · `template/` |
+| 5 声音 | 录音自动分句对时；按提示表合成音效配乐并混音 | [声音](skills/explainer-web/references/sound.md) · `voice.py` `sound.py` |
+| 6 录制交付 | 抽帧检查、逐帧录制、动图、封面、部署 | [录制与交付](skills/explainer-web/references/delivery.md) · `record.py` |
+
+### 模板：一个不含第三方素材的示例
+
+`template/` 里是 22 秒的《月亮为什么会变形》，画面全部按几何关系绘制。换题材时只改 `story.js`。
+
+![模板示例](docs/explainer-web/template-moon.gif)
+
+```sh
+cd skills/explainer-web
+python3 -m pip install pillow numpy scipy soundfile playwright && python3 -m playwright install chromium
+python3 scripts/record.py sheet template /tmp/moon.jpg --times 1.5,4.2,7.6,12,18.3,21    # 抽帧检查
+python3 scripts/record.py video template /tmp/moon.mp4                                   # 录成视频
+python3 -m http.server -d template 8000                                                  # 浏览器里滚动观看
+```
+
+### 发光动效资产
+
+[`fx.js`](skills/explainer-web/template/fx.js) 是一个不依赖任何库的 Canvas 动效工具箱：光斑与圣光、粒子团、粒子河、碎裂、打字机、故障字、点云变形、浮现文字、光尘、胶片颗粒。[`gallery.html`](skills/explainer-web/template/gallery.html) 是它的陈列页，移动鼠标可以拖动光源和粒子，点击重新触发碎裂。
+
+![动效陈列](docs/explainer-web/fx-gallery.gif)
+
+### 案例：《下一个生产力的代表》
+
+一条 79 秒的片子：从《共产党宣言》的一句引文讲到 AI。[在线网页](https://donghuixin.github.io/FutureCapital/) · [仓库](https://github.com/donghuixin/FutureCapital)。下面是其中几页和对应的做法。
+
+| 页面 | 做法 |
+|---|---|
+| ![引文](docs/explainer-web/case-quote.gif) | **引文页。** 1875 年的公有领域照片经 `process.py engrave` 转成版画排线稿；引文用 `typewriter` 逐字打出，最后几个字点亮成金色。 |
+| ![碎裂](docs/explainer-web/case-shatter.gif) | **时代更替。** 四幅不同来源的版画和照片统一处理后裁成圆窗（`medallion`），下一个出现时上一个 `shatter`；配玻璃碎声和一声轻铃。 |
+| ![资本流动](docs/explainer-web/case-capital.gif) | **粒子河。** 开放地理数据画成不带国界的点阵大陆（`process.py dots`），金色粒子沿一条环球路径流动（`river`）。 |
+| ![增长曲线](docs/explainer-web/case-curve.gif) | **数据页。** 两千年世界 GDP 曲线直接由数据文件绘制，画面标注来源。原口播“一百年超过几千年总和”与数据不符，核查后改了说法，并用两条累计对比条表达。 |
+| ![两只手](docs/explainer-web/case-hands.gif) | **点云。** 湿壁画里的一只手保留原画，另一只用 `process.py points` 采样成五千多个光点；结尾光点上升散开。 |
+
+素材处理前后：
+
+![素材处理](docs/explainer-web/asset-pipeline.png)
+
+配音对时：`voice.py align` 用静音检测把 74 秒的录音切成小段，再按每句字数合并成 23 句，生成时间锚点；画面随配音伸缩，镜头代码不用改。音效与配乐全部由 `sound.py` 合成，提示表写在设计时间上，重录配音后不用重排。
+
+这里的动图只收录了由公有领域素材和程序绘制的页面。案例中作者未确认的角色图和各公司的产品标志没有放进本仓库。
+
+### 这个案例的复盘
+
+| 返工的地方 | 下次怎么做 |
+|---|---|
+| 第一版把照片、图标、粒子和立绘直接拼在一起，像拼贴。 | 外来素材先过同一道画风处理；动手前写好底色、含义色和字体的约束。 |
+| 每镜都把整句口播排成大字，和字幕重复；所有转场都闪黑。 | 屏幕只留一个短语；以推进式转场为主，白闪留给一两个转折。 |
+| 执行稿还没确认，整片已经录了一遍。 | 全片录制和混音放在确认之后；之前只出抽帧拼图。 |
+| 一句口播与数据不符，做完画面才发现。 | 事实核查写进执行稿，逐句给出改法。 |
+| 运行环境连不上素材站，只能从镜像下载。 | 登记镜像来源，交付时说明哪些文件还没和原件核对。 |
+| 合成的声音没法试听。 | 报告电平而不是“听感”，同时交付分轨。 |
+
+更多见 [策划与审美约束](skills/explainer-web/references/story.md#这个项目的复盘)。
+
+---
+
+## 新增栏目的约定
+
+这个仓库会继续加栏目。为了让各栏目互不影响：
+
+- 每个栏目一个目录 `skills/<名称>/`，自带 `SKILL.md`、`references/`、`scripts/`，需要时加 `template/`。不引用别的栏目的脚本；要共用的代码先复制，出现第三个使用者时再抽成公共模块。
+- `SKILL.md` 的 `description` 写清“什么时候用我、什么时候用别的栏目”，正文只放流程和必须守住的规则，细节放 `references/`。
+- 脚本用子命令，单文件可独立运行，带 `test_*.py`。仓库里的示例和测试只用程序生成的素材。
+- 教程用的动图和图片放 `docs/<名称>/`，只收录有权公开的内容。
+- README 顶部的表加一行，正文加一节：一句话说明、怎么说、最小可运行示例、一个真实案例的复盘。
+
+可能的后续栏目：录屏教程（真实点击录制与标注）、数据动画（从表格到图表动画）、口播剪辑（气口、重复句检测与粗剪）、多语言字幕与配音。
+
+## 测试
+
+```sh
+python3 -m unittest discover -s skills/image-to-video/scripts -p 'test_*.py'
+python3 -m unittest discover -s skills/explainer-web/scripts -p 'test_*.py'
+```
+
+第一条复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。第二条复验：许可判断与素材清单、录音分句与锚点、版画与点云处理、音色与混音。
