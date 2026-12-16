@@ -72,7 +72,8 @@ python3 scripts/cut.py render /tmp/one-minute-demo/plan.json /tmp/one-minute-dem
 | 3 处理素材 | 照片转版画线稿、图形采样成光点、蒙版转点阵、去背景 | `process.py` |
 | 4 写页面 | 复制模板，只改 `story.js`；动效从 `fx.js` 取 | [页面与动效](skills/explainer-web/references/page.md) · `template/` |
 | 5 声音 | 录音自动分句对时；按提示表合成音效配乐并混音 | [声音](skills/explainer-web/references/sound.md) · `voice.py` `sound.py` |
-| 6 录制交付 | 抽帧检查、逐帧录制、动图、封面、部署 | [录制与交付](skills/explainer-web/references/delivery.md) · `record.py` |
+| 6 录制交付 | 抽帧检查、逐帧录制、动图、封面、部署 | [录制与交付](skills/explainer-web/references/delivery.md) · `record.py` `cover.py` |
+| 7 配音与后期 | 识别对齐长配音、逐句重排、录屏变速、人声闪避混音、提速删段、压体积、封面停片头 | [配音对齐与后期](skills/explainer-web/references/voiceover.md) · `asr_align.py` `timeline.py` `post.py` |
 
 ### 模板：一个不含第三方素材的示例
 
@@ -127,6 +128,54 @@ python3 -m http.server -d template 8000                                         
 
 更多见 [策划与审美约束](skills/explainer-web/references/story.md#这个项目的复盘)。
 
+### 案例二：三家 AI 画 PCB 对比（新增的能力）
+
+一条约 6 分 40 秒的测评片：三家大模型用嘉立创 EDA 官方命令行，从空白工程各画一块蓝牙运动与声音采集板，过程同屏回放，原理图和 PCB 各点评三道题，最后拼板打样。配音是一条 9 分多钟的 TTS，和稿子有漏读、多读。这条片子给 `explainer-web` 加了下面这些能力：
+
+| 类别 | 能做什么 | 怎么用 |
+|---|---|---|
+| **配音对齐** | 长配音逐句识别（离线，约 78 MB 模型），对到口播稿上；报告漏读、多读（例如把小节标题和时间码也念了）、英文名开头、两句粘连 | `asr_align.py transcribe 配音.mp3 segments.json` → `match segments.json 稿.txt aligned.json --report`；粘连处 `cut --before 词` 找切点 |
+| **逐句时间线** | 讲解、点评类画面“说到哪、指到哪”：先按字数出无声样片，配音来了按实测时长重排再录 | `timeline.py build 台词.json 页面目录 [--dur dur.json]`；`timeline.py durations aligned.json 台词.json dur.json clips.json --first N` |
+| **录屏变速对齐** | 录好的视频里有固定事件（某家完成），每个事件后说一句：等台词时放慢、台词短时加快，事件时刻不变 | `post.py plan-warp --events … --durs …` → `post.py warp 录屏.mp4 输出.mp4 --map …` |
+| **人声与混音** | 把每句录音摆到新时间线上；人声归一到 -16 LUFS，音效在有人声时自动压低 | `post.py vo 配音.mp3 摆放.json 人声.wav --length 秒`；`post.py mix 画面.mp4 人声.wav 音效.wav 成片.mp4` |
+| **提速与删段** | 没人说话的停顿 2 倍速；按区间删段、分段变速（片头 2 倍、正文 1.25 倍） | `post.py gaps 成片.mp4 输出.mp4 --voice 人声.wav`；`post.py sections 成片.mp4 输出.mp4 --keep 0-54.3:2,54.3-285.9:1.25` |
+| **体积与封面** | 两遍编码压到体积上限；HTML 封面模板截图；封面在片头停几秒 | `post.py fit 输入 输出 --max-mb 100`；`cover.py 目录 封面.png`；`post.py prepend 成片.mp4 封面.png 输出.mp4 --hold 3` |
+| **角色小动画** | Q 版角色按时间播帧并带呼吸、摇摆、抖动；点评里按台词弹出表情；录屏空格里放状态卡（奋笔疾书 → 摸鱼 → 得意） | 页面里 `template/sprite.js`（`SPRITE.react`）；视频上 `sprite_overlay.py 配置.json 输入.mp4 输出.mp4` |
+| **对比测评的结构** | 开场叠甲与规则、提示词对话框、同屏回放、“选择题”式点评、复查分清硬件和配置问题、统一的深色画面系统 | [对比测评片](skills/explainer-web/references/review.md) |
+
+一条典型的对齐链路：
+
+```sh
+cd skills/explainer-web
+export ASR_MODEL=/path/to/sherpa-onnx-paraformer-zh-small-2024-03-09
+python3 scripts/asr_align.py transcribe 配音.mp3 segments.json
+python3 scripts/asr_align.py match segments.json 口播稿.txt aligned.json --report       # 先看报告，和用户确认怎么处理
+python3 scripts/timeline.py durations aligned.json 点评台词.json dur.json clips.json --first 14
+python3 scripts/timeline.py build 点评台词.json 点评页面 --dur dur.json && python3 scripts/record.py video 点评页面 点评.mp4
+python3 scripts/post.py vo 配音.mp3 摆放.json 人声.wav --length 591.6
+python3 scripts/post.py mix 画面.mp4 人声.wav 音效.wav 成片.mp4
+python3 scripts/post.py sections 成片.mp4 剪辑.mp4 --keep 0-54.3:2,54.3-285.9:1.25,314.9-519.9:1.25
+python3 scripts/post.py fit 剪辑.mp4 成片_100MB.mp4 --max-mb 100
+```
+
+封面模板（示例里的角色是占位图；真实项目换成角色图和作品图）：
+
+![封面模板](docs/explainer-web/cover-template.jpg)
+
+### 案例二的复盘
+
+| 返工的地方 | 下次怎么做 |
+|---|---|
+| 把一个固件配置问题（麦克风时钟分频）说成了硬件问题 | 点评前先判定“改板还是改配置”，写进核查栏 |
+| 样片按每秒 8 字排，用户实际语速快 1.5–2 倍 | 先拿一句真实配音测语速 |
+| 按静音和字数对齐 9 分钟配音，有两段对不稳 | 长配音直接识别对齐，先看漏读、多读报告 |
+| 配音把小节标题和时间码也念了 | 给配音的稿子只放口播 |
+| 加速分段里混进了下一段：`-t` 写在了 `-i` 后面 | 分段一律输入端截取，拼完核对时长 |
+| 一条滤镜图剪五段，内存不够 | 分段编码再拼接 |
+| 用户最后要删段、分段提速、限 100 MB | 对齐全按原速做，变速、删段、压缩放在最后一次编码 |
+
+更多见 [对比测评片](skills/explainer-web/references/review.md#这次的复盘) 和 [配音对齐与后期](skills/explainer-web/references/voiceover.md#踩过的坑)。角色形象、配音、录屏和板子设计文件属于用户的项目，没有放进本仓库；示例和测试只用程序生成的占位素材。
+
 ---
 
 ## 新增栏目的约定
@@ -148,4 +197,4 @@ python3 -m unittest discover -s skills/image-to-video/scripts -p 'test_*.py'
 python3 -m unittest discover -s skills/explainer-web/scripts -p 'test_*.py'
 ```
 
-第一条复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。第二条复验：许可判断与素材清单、录音分句与锚点、版画与点云处理、音色与混音。
+第一条复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。第二条复验：许可判断与素材清单、录音分句与锚点、版画与点云处理、音色与混音，以及识别结果与稿子的对齐报告、逐句时间线、录屏变速规划、停顿提速、删段变速、封面停片头。

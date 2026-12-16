@@ -9,6 +9,8 @@
 | `template/story.js` | 镜头、时间、字幕 | 只改这个 |
 | `template/index.html` | 版式与样式 | 改标题、字体子集、出处清单、`.track` 高度 |
 | `template/gallery.html` | 八种动效的陈列页，鼠标可交互 | 参考用 |
+| `template/sprite.js` | 帧动画角色：按时间画出某角色某动作的当前帧，带呼吸、摇摆、抖动 | 不改；角色和动作在 `SPRITE.setup` 里配 |
+| `template/cover.html` `cover.json` | 封面版式：大标题、标签、举着作品的角色 | 只改 `cover.json` |
 
 设计画布固定 1920×1080，CSS 负责缩放。竖屏版另写一套布局重录，不裁横屏。
 
@@ -49,6 +51,29 @@ const SHOTS = [[0, 5, shotHook], [5, 9.2, shotMyth], [9.2, 17.2, shotOrbit, { pu
 ## 时间线与配音
 
 `FX.film({ shots, anchors })` 里 `shots` 用设计时间书写；`anchors` 是 `[[配音时间, 设计时间], …]`，两点之间线性插值。没有配音时两者相等。录音到了以后镜头代码一行不改，只换 `anchors` 和 `CAPTIONS`。
+
+## 逐句时间线（讲解、点评）
+
+“说到哪、画面指到哪”的片段不用设计时间加锚点，改用 `scripts/timeline.py`：台词表 `[[小节, 键, 文字], …]` 生成 `timeline.js`，镜头里用 `L('B2')` 取这句开始的秒数，`SS.S2` 取小节起点。
+
+```js
+const L = (k) => TL.T[k];
+function shotSize(t) {                       // 小节 S2 的镜头，t 从小节起点算
+  const A = (k) => L(k) - TL.SS.S2;
+  FX.rise('Claude 最小', 960, 200, A('B2'), t);              // 说到 B2 这句时出现
+  const k = FX.seg(t, A('B3'), A('B3') + 0.6);                // 说到 B3 时 0.6 秒内画出空白区域
+}
+```
+
+先用字数估算出无声样片，配音来了用实测时长重新 build、重新录制（见 [配音对齐与后期](voiceover.md)）。字幕在 `overlay` 里画，文字为空的句子（录音里没有、只留画面）跳过。
+
+## 角色小动画
+
+`sprite.js` 让角色跟着剧情做表情：奋笔疾书、思考、慌张、沮丧、悠闲、得意。素材是每个动作 4 帧的透明 PNG（`{角色}_{动作}_{帧}.png`），一轮平均播完，再叠一个只依赖时间的附加动作，所以逐帧录制时每帧确定。
+
+- 点评里用 `SPRITE.react` 按台词弹出，约 180 像素高放在角落，不挡主图；挡住时给这一条单独的位置。
+- 录好的视频（四宫格录屏）上用 `scripts/sprite_overlay.py`，状态按事件切换，见 [对比测评片](review.md)。
+- 别人的角色形象不放进公开仓库；仓库测试只用程序画的占位图。
 
 ## 网页播放
 

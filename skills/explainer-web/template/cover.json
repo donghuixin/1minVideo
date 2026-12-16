@@ -1,0 +1,13 @@
+{
+  "title": ["AI 画板", "哪家强？"],
+  "subtitle": "<b>无 Skill</b> · 原生 AI 硬件能力对比",
+  "chips": [["立创 EDA 官方 CLI", "#64d2ff"], ["限时 4 小时 · 零人工", "#ff9f0a"]],
+  "badges": [["原理图 + PCB", "#30d158"], ["实物打样", "#0a84ff"], ["全部开源", "#ff9f0a"]],
+  "stamp": "实测",
+  "glows": [[950, 470, 420, "#ff7a2f55"], [1260, 320, 440, "#cfd8ff44"], [1540, 470, 420, "#8b5cf655"], [-120, 120, 900, "#ff4d8d22"]],
+  "characters": [
+    {"name": "模型 B", "color": "#e5e5ea", "x": 1175, "y": 280, "rot": 4, "tagY": -12, "tagRot": 3},
+    {"name": "模型 A", "color": "#ff9f6b", "x": 925, "y": 440, "rot": -6, "tagY": 4, "tagRot": -5},
+    {"name": "模型 C", "color": "#b9a2ff", "x": 1405, "y": 440, "rot": -3, "tagY": 4, "tagRot": 4}
+  ]
+}
