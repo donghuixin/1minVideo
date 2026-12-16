@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>封面</title>
+<!-- 视频封面：大标题 + 副标题 + 标签 + 举着作品的角色。文字和角色都写在 cover.json 里，用 scripts/cover.py 截成 PNG。
+     版式按 B 站、抖音横屏封面：右下角留空（平台会盖时长），缩到 200 像素宽时标题仍要读得清。 -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#05060a;font-family:"Inter","Noto Sans CJK SC","PingFang SC",sans-serif;color:#f5f5f7}
+canvas{position:absolute;inset:0}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.chips{position:absolute;left:100px;top:70px;display:flex;gap:16px}
+.chip{font-size:30px;font-weight:700;padding:10px 22px;border-radius:999px;border:2px solid}
+.title{position:absolute;left:96px;top:178px}
+.l1{font-size:200px;font-weight:900;letter-spacing:-4px;line-height:1;color:#fff}
+.l2{font-size:236px;font-weight:900;letter-spacing:-6px;line-height:1.02;margin-top:6px;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 28px rgba(255,90,140,.45))}
+.sub{position:absolute;left:100px;top:672px;display:flex;align-items:center;gap:22px;padding:18px 34px 18px 26px;border-radius:22px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.18)}
+.sub .bar{width:10px;height:62px;border-radius:5px}
+.sub span{font-size:60px;font-weight:800;letter-spacing:1px}
+.sub b{color:#ff4d6d}
+.badges{position:absolute;left:100px;top:812px;display:flex;gap:18px}
+.badge{display:flex;align-items:center;gap:12px;font-size:36px;font-weight:800;padding:14px 26px;border-radius:18px;background:#111318;border:2px solid #2a2d36}
+.dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.ch{position:absolute}
+.ch .c{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 20px 30px rgba(0,0,0,.55))}
+.hold{position:absolute;border-radius:10px;border:5px solid #e9edf2;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.tag{position:absolute;font-size:28px;font-weight:800;padding:6px 18px;border-radius:12px;color:#0b0c10;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);transform:translateX(-50%)}
+.stamp{position:absolute;right:70px;top:70px;transform:rotate(8deg);border:6px solid #ff453a;color:#ff453a;font-size:52px;font-weight:900;padding:6px 26px;border-radius:14px;letter-spacing:4px;background:rgba(255,69,58,.08)}
+</style></head><body>
+<canvas id="bg"></canvas><div id="root"></div>
+<script>
+const CHECK = '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 10.5l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const esc = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// 没给图片时画一块示意电路板，模板本身不依赖任何素材
+function boardDataURL(seed, w = 320, h = 200) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); let s = seed * 9301 + 7;
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#0f5132'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9a227'; g.lineWidth = 3;
+  for (let i = 0; i < 26; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { if (R() < .5) x += (R() - .5) * 140; else y += (R() - .5) * 90; g.lineTo(x, y); } g.stroke(); }
+  g.fillStyle = '#1b1b1f'; g.fillRect(w * .38, h * .3, w * .24, h * .4); g.fillStyle = '#e9edf2';
+  for (let i = 0; i < 14; i++) { g.fillRect(R() * w * .9, R() * h * .9, 14, 7); }
+  return c.toDataURL();
+}
+async function main() {
+  const q = new URLSearchParams(location.search), cfg = await (await fetch(q.get('cfg') || 'cover.json')).json();
+  const W = cfg.width || 1920, H = cfg.height || 1080; document.documentElement.style.setProperty('--w', W + 'px'); document.documentElement.style.setProperty('--h', H + 'px');
+  const c = document.getElementById('bg'); c.width = W; c.height = H; const g = c.getContext('2d'); let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#05060a'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 170; i++) {          // 底纹：随机走线 + 过孔，像电路板也像星图；换题材可以换成别的底纹
+    let x = Math.floor(R() * W / 30) * 30, y = Math.floor(R() * H / 30) * 30; const a = 0.05 + R() * 0.12;
+    g.strokeStyle = `rgba(100,210,255,${a})`; g.lineWidth = 2 + Math.floor(R() * 2); g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { const d = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1]][Math.floor(R() * 6)], L = 30 * (1 + Math.floor(R() * 5)); x += d[0] * L; y += d[1] * L; g.lineTo(x, y); }
+    g.stroke(); g.fillStyle = `rgba(100,210,255,${a * 1.6})`; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+  }
+  const vg = g.createRadialGradient(W * .68, H * .52, 200, W * .57, H * .5, W * .68); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  const grad = cfg.gradient || ['#ff9f4a', '#ff4d8d', '#a78bfa', '#64d2ff'];
+  let html = (cfg.glows || []).map(([x, y, r, col]) => `<div class="glow" style="left:${x}px;top:${y}px;width:${r}px;height:${r}px;background:${col}"></div>`).join('');
+  html += `<div class="chips">${(cfg.chips || []).map(([t, col]) => `<div class="chip" style="color:${col};border-color:${col}88;background:${col}14">${esc(t)}</div>`).join('')}</div>`;
+  html += `<div class="title"><div class="l1">${esc(cfg.title[0])}</div><div class="l2" style="background-image:linear-gradient(95deg,${grad.join(',')})">${esc(cfg.title[1] || '')}</div></div>`;
+  if (cfg.subtitle) html += `<div class="sub"><div class="bar" style="background:linear-gradient(${grad[0]},${grad[2] || grad[1]})"></div><span>${cfg.subtitle}</span></div>`;
+  html += `<div class="badges">${(cfg.badges || []).map(([t, col]) => `<div class="badge"><div class="dot" style="background:${col}">${CHECK}</div>${esc(t)}</div>`).join('')}</div>`;
+  (cfg.characters || []).forEach((o, i) => {
+    const size = o.size || 520, hold = o.hold || boardDataURL(i + 1), bw = o.holdWidth || size * 0.43;
+    const body = o.img ? `<img class="c" src="${o.img}">` : `<div style="position:absolute;left:${size * .25}px;top:${size * .08}px;width:${size * .5}px;height:${size * .5}px;border-radius:50%;background:${o.color};opacity:.9;display:grid;place-items:center;font-size:${size * .18}px;font-weight:900;color:#0b0c10">${esc(o.initial || o.name.slice(-1))}</div>`;
+    html += `<div class="ch" style="left:${o.x}px;top:${o.y}px;width:${size}px;height:${size}px">${body}
+      <img class="hold" src="${hold}" style="left:${o.holdX ?? size * .28}px;top:${o.holdY ?? size * (o.img ? .66 : .5)}px;width:${bw}px;transform:rotate(${o.rot || 0}deg)">
+      <div class="tag" style="left:${o.tagX ?? size / 2}px;top:${o.tagY ?? 0}px;background:${o.color};transform:translateX(-50%) rotate(${o.tagRot || 0}deg)">${esc(o.name)}</div></div>`;
+  });
+  if (cfg.stamp) html += `<div class="stamp">${esc(cfg.stamp)}</div>`;
+  document.getElementById('root').innerHTML = html;
+  await document.fonts.ready; await Promise.all([...document.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+  window.READY = true;
+}
+main();
+</script></body></html>
