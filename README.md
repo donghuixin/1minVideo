@@ -6,11 +6,13 @@
 |---|---|---|
 | **图片剪成视频** `image-to-video` | 手里已经有一组图：实验照片、原理图、数据图表、操作截图。剪成科普片或教程。 | [SKILL.md](skills/image-to-video/SKILL.md) |
 | **科普类交互网页** `explainer-web` | 只有题目或口播稿。自动找素材、统一画风，做成滚动叙事网页，再从同一份代码录出带口播、音效和配乐的视频。 | [SKILL.md](skills/explainer-web/SKILL.md) |
+| **电路卡点视频** `circuit-video` | 手里有 KiCad 板子文件、仿真结果或 EDA 素材。把摆件、扇出、逐层走线、过孔、铺铜拆成事件，排到音乐底鼓拍点上，配上像素角色和悬念进度条。 | [SKILL.md](skills/circuit-video/SKILL.md) |
 
 把需要的栏目目录放进个人 Skills 目录即可使用。
 
 - [图片剪成视频](#图片剪成视频-image-to-video)
 - [科普类交互网页](#科普类交互网页-explainer-web)
+- [电路卡点视频](#电路卡点视频-circuit-video)
 - [新增栏目的约定](#新增栏目的约定)
 
 ---
@@ -178,6 +180,59 @@ python3 scripts/post.py fit 剪辑.mp4 成片_100MB.mp4 --max-mb 100
 
 ---
 
+## 电路卡点视频 `circuit-video`
+
+把一块真实 PCB 从空板到布满走线的全过程，剪成一条有角色、有倒计时悬念、严丝合缝卡在音乐底鼓上的短视频。可以直接说：**“用 $circuit-video，把这块 KiCad 板子和这首歌排成一条 45 秒的竖屏卡点视频，右上角挂一个用量额度条，结尾额度用完。”** 或者：“先帮我拆出板子事件和逐拍时间表，确认后再出样片。”
+
+做法的核心是：**不靠手工录屏 K 帧，而是“真实板子数据 → 工程顺序事件 → 底鼓拍点”。** 脚本直接读 `.kicad_pcb` 里的真实焊盘坐标、扇出和各层走线，重事件（主芯片落地、扇出、换层、整面铜、进度跨色）只落重拍，轻事件落普通拍并留出呼吸空拍。
+
+| 步骤 | 做什么 | 工具 |
+|---|---|---|
+| 1 选题与钩子 | “硬核电路 × 热点工具 × 打工人共鸣”一句话钩子、固定像素角色、贯穿全片的悬念进度条、结尾反转 | [选题与结构](skills/circuit-video/references/hook.md) |
+| 2 找底鼓拍点 | 40–160 Hz 底鼓包络自相关估 BPM、起音时刻回归校准、标小节重拍和自定义重音 | [拍点与逐拍时间表](skills/circuit-video/references/beats.md) · `beats.py detect` |
+| 3 板子拆事件 | 主芯片 → 接口电源 → 小件 → 主芯片扇出 → 信号层逐层走线（近的先出）→ 过孔 → 整面铜 → 规则检查 | [板子拆事件](skills/circuit-video/references/board.md) · `pcb_events.py` |
+| 4 排逐拍时间表 | 一行一拍：重事件落重拍、隔几拍留空、算进度条增量与跨色闪白点，排不下自动合并同类轻事件 | `beats.py plan` |
+| 5 逐帧样片与对拍 | 当前层高亮 + 生长线头亮点、已完成层压暗、扫光打勾、像素角色随拍起跳、结尾停音乐弹横幅 | `render.py sheet / gif / video` |
+| 6 三维、仿真与系列化 | 2D/3D 对位切换、层叠爆炸视图、电流/散热/谐振仿真美化，再扩成制作教程和混剪合集 | [仿真与三维镜头](skills/circuit-video/references/simulation.md) · [系列化与发布](skills/circuit-video/references/series.md) |
+
+### 最小可运行示例
+
+`demo.py` 现场生成一块带 64 焊盘主芯片、接口、电源、扇出、三层信号走线与一层 GND 整面铜的四层 KiCad 板，以及一段 120 BPM 合成鼓点，不含任何第三方设计：
+
+![四层示例板逐拍动画](docs/circuit-video/demo.gif)
+
+关键拍抽帧检查表（从开头立规则、主芯片落地、115 根线扇出、逐层换层扫光打勾、整面铜压暗，到规则检查通过与结尾“额度 5 小时后重置”）：
+
+![逐拍抽帧拼图](docs/circuit-video/demo-sheet.jpg)
+
+```sh
+cd skills/circuit-video
+python3 -m pip install numpy pillow
+python3 scripts/demo.py /tmp/circuit-demo
+python3 scripts/beats.py detect /tmp/circuit-demo/beat.wav /tmp/circuit-demo/beats.json
+python3 scripts/pcb_events.py events /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/events.json --batch 16
+python3 scripts/beats.py plan /tmp/circuit-demo/beats.json /tmp/circuit-demo/events.json /tmp/circuit-demo/timeline.json --table /tmp/circuit-demo/时间表.md
+python3 scripts/render.py sheet /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/timeline.json /tmp/circuit-demo/sheet.jpg
+python3 scripts/render.py video /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/timeline.json /tmp/circuit-demo/demo.mp4 --audio /tmp/circuit-demo/beat.wav
+```
+
+### 对标案例的归纳与复盘
+
+这一栏目的方法归纳自抖音硬核电路系列爆款（14 层开源板 AI 绘板与仿真主片、第 8 集五步制作教程、多作品混剪；教程集收藏/点赞比达 62%）。把案例拆成代码和规范时，最容易踩的坑如下：
+
+| 容易踩的坑 | 现在的做法 |
+|---|---|
+| 直接录 EDA 画板过程再快进，画面乱、节奏散，看不清在干什么。 | 不录屏快进，脚本直接读板子文件拆成事件；正在画的这一层全亮、线头带亮点，画完的层压暗到 38%，图层列表扫光打勾。 |
+| 把所有铜层都当走线层一拍拍画，内行一眼看出外行。 | `pcb_events.py` 自动识别几乎只有铜皮的电源/地平面层（如 14 层板里的 6 层整面铜），整层一次半透明压上，不假装成走线。 |
+| 每一拍都塞满同一种动作，观众很快审美疲劳；或者动作开始帧对在拍点上，看起来慢半拍。 | `beats.py plan` 强制重事件只落重拍、连续轻事件后留空拍；`render.py` 默认提前 `0.08` 秒起跳，让“落地帧”正对底鼓。 |
+| 进度条匀速线性往上涨，像假加载条，没有悬念。 | 按每拍真实工作量（焊盘数、线段数）累计增量；重拍放大 `×1.06`、轻拍 `×1.03`，跨过 50%/80% 阈值那一拍外圈亮一圈、条闪白，结尾停音乐弹反转。 |
+| 仿真画面只有炫酷流线，像特效不像工程。 | 先让仿真软件真实界面（带风速、频率等工况参数）停 1–2 秒，再切到黑底流线/热力可视化，角落写明软件名与峰值。 |
+| 花大力气做完一条主片就结束，单条流量见顶。 | 一份素材用三次：主片拿播放和转发 → 顶部带章节条的“五步制作教程”拿高收藏和关注 → 多板高光混剪拿完播。 |
+
+参考案例的原片画面、角色与第三方开源板文件不收录在本仓库。
+
+---
+
 ## 新增栏目的约定
 
 这个仓库会继续加栏目。为了让各栏目互不影响：
@@ -195,6 +250,7 @@ python3 scripts/post.py fit 剪辑.mp4 成片_100MB.mp4 --max-mb 100
 ```sh
 python3 -m unittest discover -s skills/image-to-video/scripts -p 'test_*.py'
 python3 -m unittest discover -s skills/explainer-web/scripts -p 'test_*.py'
+python3 -m unittest discover -s skills/circuit-video/scripts -p 'test_*.py'
 ```
 
-第一条复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。第二条复验：许可判断与素材清单、录音分句与锚点、版画与点云处理、音色与混音，以及识别结果与稿子的对齐报告、逐句时间线、录屏变速规划、停顿提速、删段变速、封面停片头。
+第一条复验：示意图科普、界面动画、只有音效的开场、实录替换、独立字幕，以及超时拒绝导出。第二条复验：许可判断与素材清单、录音分句与锚点、版画与点云处理、音色与混音，以及识别结果与稿子的对齐报告、逐句时间线、录屏变速规划、停顿提速、删段变速、封面停片头。第三条复验：KiCad 多层板工程顺序拆事件与平面层识别、底鼓 BPM 检测与重拍排期、跨色节点与拍数不足自动合并、横竖屏纯时间函数逐帧渲染与音画合成。
