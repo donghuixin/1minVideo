@@ -2,7 +2,7 @@
 import json, os, shutil, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import beats, demo, pcb_events, render
+import beats, demo, pcb_events, render, stage
 
 FF = render.find_ffmpeg()
 HAVE_FFMPEG = bool(shutil.which(FF) or os.path.exists(FF))
@@ -132,6 +132,14 @@ class CircuitVideoTests(unittest.TestCase):
                 self.assertGreater(os.path.getsize(mp4), 2000)
                 r = subprocess.run([FF, '-v', 'error', '-i', mp4, '-map', '0:a', '-f', 'null', '-'], capture_output=True)
                 self.assertEqual(r.returncode, 0)
+
+            stage_dir = os.path.join(tmp, 'stage')
+            cues_path = os.path.join(tmp, 'cues.json')
+            cues = stage.build_stage(pcb, tl_path, stage_dir, audio=wav, cues_out=cues_path)
+            for name in ('index.html', 'fx.js', 'stage.js', 'data.js', 'beat.wav'):
+                self.assertTrue(os.path.exists(os.path.join(stage_dir, name)), name)
+            sounds = {c['sound'] for c in cues['cues']}
+            self.assertTrue({'boom', 'whoosh', 'shatter', 'bell'}.issubset(sounds))
 
 
 if __name__ == '__main__':

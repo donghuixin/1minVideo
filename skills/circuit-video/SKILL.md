@@ -16,7 +16,9 @@ description: 把电路设计过程剪成卡点短视频：PCB 从空板到布满
 3. **先定歌，再找拍点。** `scripts/beats.py detect 歌.wav beats.json` 找底鼓、估 BPM、标出小节重拍；用户指定的卡点位置可以手工加进 `accents`。见 [拍点与逐拍时间表](references/beats.md)。
 4. **板子拆成事件。** `scripts/pcb_events.py events 板子.kicad_pcb events.json`：大芯片先落 → 接口和电源 → 小件分批扫满 → 主芯片扇出 → 按层逐层走线（离主芯片近的先出）→ 过孔 → 整面铜压暗 → 规则检查。每个事件带权重（重/轻），重事件只放重拍。见 [板子拆事件](references/board.md)。
 5. **排到拍点上，出逐拍时间表。** `scripts/beats.py plan beats.json events.json timeline.json --table 时间表.md`：重事件落重拍，隔几拍留一拍空，同一种动作不占满所有拍；同时算出每拍的进度条数值和变色点。先把时间表给用户看，确认后再渲染。
-6. **出样片，抽帧检查。** `scripts/render.py video 板子.kicad_pcb timeline.json 样片.mp4 --audio 歌.wav`：2D 逐层点亮、当前层高亮、其他层压暗、层号 `In2.Cu 3/8`、进度条随拍弹跳。先用 `render.py sheet` 看关键拍，再出全片。三维、仿真镜头与精修画面见 [仿真与三维镜头](references/simulation.md)。
+6. **出样片与发光成片舞台，抽帧检查。**
+   - **快速 2D 节奏检视**：`scripts/render.py sheet` / `video`（2D 逐层点亮、当前层高亮、其他层压暗、层号 `In2.Cu 3/8`、进度条随拍弹跳）。
+   - **电影级发光 Canvas 舞台（推荐出成片）**：`scripts/stage.py build 板子.kicad_pcb timeline.json 舞台目录 --audio 歌.wav --cues cues.json`，自动把真实坐标与拍点装进 `template/`（自带 `fx.js`：Apple 深色毛玻璃终端开场、点云 `morph` 聚合成主芯片焊盘 + `rays` 光环、发光走线 + `river` 电流粒子河、2.5D 多层悬浮晶格展开、DRC 报错玻璃 `shatter` 碎裂、额度爆表 `glitch` 故障字、胶片颗粒与漂浮光尘），双击 `index.html` 可拖动预览，配合 `explainer-web` 的 `record.py` 逐帧录出 60fps 无损成片、`sound.py` 按 `cues.json` 合成重拍 `boom`/`whoosh`/`shatter`/`bell` 增强音效。三维与仿真高光见 [仿真与三维镜头](references/simulation.md)。
 7. **对拍。** 抽帧对照时间表逐个核对重拍：差一帧就挪一帧，直到全部落在拍上。镜头之间的接缝也放在重拍上；结尾停音乐只留音效。
 8. **扩成系列。** 主片之后出“这条是怎么做的”教程版（章节进度条、先收藏、资料获取），再出混剪合集。封面、标题、发布节奏见 [系列化与发布](references/series.md)。
 
@@ -45,6 +47,7 @@ python3 scripts/pcb_events.py events /tmp/circuit-demo/demo.kicad_pcb /tmp/circu
 python3 scripts/beats.py plan /tmp/circuit-demo/beats.json /tmp/circuit-demo/events.json /tmp/circuit-demo/timeline.json --table /tmp/circuit-demo/时间表.md
 python3 scripts/render.py sheet /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/timeline.json /tmp/circuit-demo/sheet.jpg
 python3 scripts/render.py video /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/timeline.json /tmp/circuit-demo/demo.mp4 --audio /tmp/circuit-demo/beat.wav
+python3 scripts/stage.py build /tmp/circuit-demo/demo.kicad_pcb /tmp/circuit-demo/timeline.json /tmp/circuit-demo/stage --audio /tmp/circuit-demo/beat.wav --cues /tmp/circuit-demo/cues.json
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
